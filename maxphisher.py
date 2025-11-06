@@ -355,6 +355,31 @@ def is_json(myjson):
   except:
     return False
 
+# Robust version-string -> float converter
+def to_float(v):
+    """
+    Safely convert version-like strings to a float for comparison.
+    - Accepts: "1.2", "v1.2", "1.2.3" (treated as 1.2), "main" -> 0.0
+    - Returns 0.0 on failure to avoid raising ValueError.
+    """
+    try:
+        # direct float if it is a pure number like "1.2"
+        return float(v)
+    except Exception:
+        try:
+            # use regex to extract the first numeric sequence like "1.2.3" or "v1.2"
+            m = search(r"(\d+(?:\.\d+)*)", str(v))
+            if not m:
+                return 0.0
+            s = m.group(1)
+            # If there are more than two components (1.2.3), reduce to major.minor -> "1.2"
+            parts = s.split(".")
+            if len(parts) >= 2:
+                s = parts[0] + "." + parts[1]
+            return float(s)
+        except Exception:
+            return 0.0
+
 
 # A simple copy function
 def copy(path1, path2):
@@ -1054,7 +1079,8 @@ def updater():
     except Exception as e:
         append(e, error_file)
         git_ver = version
-    if git_ver != "404: Not Found" and float(git_ver) > float(version):
+    # Use safe conversion to avoid ValueError from malformed version strings
+    if git_ver != "404: Not Found" and to_float(git_ver) > to_float(version):
         # Changelog of each versions are seperated by three empty lines
         changelog = get("https://raw.githubusercontent.com/KasRoudra/MaxPhisher/main/files/changelog.log").text.split("\n\n\n")[0]
         clear(fast=True)
@@ -1186,17 +1212,16 @@ def requirements():
     if isfile(f"{sites_dir}/version.txt"):
         with open(f"{sites_dir}/version.txt", "r") as sites_file:
             zipver=sites_file.read().strip()
-            if float(version) > float(zipver):
+            # Use safe conversion to avoid ValueError from malformed version strings
+            if to_float(version) > to_float(zipver):
                 # download(websites_url, "maxsites.zip")
                 print(f"\n{info2}Downloading website files....{nc}")
                 delete(sites_dir)
                 shell(f"git clone {sites_repo} {sites_dir}")
-                # shell(f"cd {sites_dir} && git pull")
     else:
         # download(websites_url, "maxsites.zip")
         print(f"\n{info2}Downloading website files....{nc}")
         shell(f"git clone {sites_repo} {sites_dir}")
-        # shell(f"cd {sites_dir} && git pull")
     if isfile("maxsites.zip"):
         extract("maxsites.zip", ".tempdir")
         delete("maxsites.zip")
